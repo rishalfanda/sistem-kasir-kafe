@@ -1,41 +1,83 @@
-# Kopiku
+# Kopiku — Sistem Kasir Kafe
 
-Kasir kafe lokal untuk satu komputer. Memakai Python 3.11+ dengan SQLite bawaan. Tidak perlu memasang paket atau memakai CDN.
+Kopiku adalah aplikasi kasir berbasis web untuk satu komputer. Kasir bisa mencatat pesanan, menghitung kembalian, mencetak struk, dan melihat penjualan harian. Aplikasi berjalan lokal dengan Python dan SQLite, tanpa paket tambahan atau koneksi internet setelah proyek disalin.
 
-## Cara pakai
+[Menjalankan proyek](#menjalankan-proyek) · [Fitur](#fitur) · [Contoh transaksi](#contoh-transaksi) · [Pengujian](#pengujian)
 
-1. Di folder proyek, jalankan `python app.py`.
-2. Buka [Kopiku](http://127.0.0.1:8765) di browser pada komputer yang sama. Biarkan terminal tetap berjalan.
-3. Sesuaikan 16 menu contoh di **Kelola Menu**. Klik menu untuk mengganti nama, harga, kategori, foto atau status tersedia. Hilangkan centang ketersediaan jika habis.
-4. Di **Kasir**, klik produk untuk menambahkan. Klik **Pelanggan Umum** untuk mengatur nama, jenis pesanan dan nomor meja. Sesuaikan kuantitas dan diskon bila perlu.
-5. Klik **Bayar Pesanan**. Untuk tunai, isi jumlah diterima atau pilih **Uang pas**. Untuk QRIS atau kartu, proses pembayaran secara terpisah lalu periksa keberhasilannya sebelum konfirmasi. Aplikasi hanya mencatat pembayaran.
-6. Pilih **Selesaikan**, lalu **Cetak Struk** untuk membuka dialog cetak browser. Struk juga bisa dicetak ulang di **Riwayat**. **Laporan** menampilkan penjualan setelah diskon, jumlah transaksi, diskon, rincian pembayaran dan menu terjual per tanggal lokal komputer.
-7. Tekan Ctrl+C di terminal untuk menghentikan server.
+![Kasir Kopiku dengan katalog menu dan pesanan lima item untuk meja 07 setelah diskon 10%](docs/screenshots/kasir.png)
 
-## Data dan batasan
+## Menjalankan proyek
 
-- Database berada di `data/kopiku.sqlite3`. Untuk cadangan, hentikan server lalu salin file tersebut ke tempat aman. Riwayat menyimpan nama dan harga produk saat transaksi.
-- Keranjang disimpan sementara di tab browser. Transaksi selesai disimpan di SQLite. Jangan masukkan data kartu atau informasi sensitif ke kolom pelanggan.
-- Semua nominal memakai rupiah bulat. Diskon berlaku untuk satu pesanan, nilai potongan dibulatkan ke bawah. Harga menu dianggap harga akhir, tanpa penambahan pajak atau biaya layanan.
-- Tidak ada akun atau pembagian hak akses. Siapa pun yang bisa mengakses aplikasi lokal bisa mengelola harga dan mencatat penjualan. Server mendengarkan di 127.0.0.1 saja.
-- Untuk simulasi terpisah jalankan `python app.py --port 8766 --db data/latihan.sqlite3` lalu buka http://127.0.0.1:8766.
-- Jalankan `python -m unittest -v` untuk tes transaksi dengan database sementara.
+Siapkan **Python 3.11 atau lebih baru** dan browser modern. Gunakan Git untuk menyalin repositori, atau unduh dan ekstrak ZIP dari GitHub.
+
+1. Salin repositori dan masuk ke folder proyek. Jika menggunakan ZIP, buka terminal langsung di folder yang berisi `app.py`.
+
+   ```sh
+   git clone https://github.com/rishalfanda/sistem-kasir-kafe.git
+   cd sistem-kasir-kafe
+   ```
+
+2. Jalankan server lokal.
+
+   ```sh
+   python app.py
+   ```
+
+   Jika perintah `python` tidak tersedia, coba `py -3 app.py` di Windows atau `python3 app.py` di macOS dan Linux.
+
+3. Buka [http://127.0.0.1:8765](http://127.0.0.1:8765) di komputer yang sama. Saat pertama dijalankan, Kopiku membuat database `data/kopiku.sqlite3` dengan 16 menu contoh. Biarkan terminal terbuka selama aplikasi digunakan.
+
+4. Tekan **Ctrl+C** di terminal untuk menghentikan server.
+
+## Fitur
+
+| Menu | Yang bisa dilakukan |
+| --- | --- |
+| **Kasir** | Cari dan urutkan produk, filter kategori, ubah jumlah item, dan terapkan diskon persentase. |
+| **Pesanan** | Pilih makan di tempat atau bawa pulang. Nama pelanggan dan nomor meja bisa dikosongkan. |
+| **Pembayaran** | Hitung kembalian tunai, catat pembayaran QRIS atau kartu, lalu cetak struk lewat browser. |
+| **Riwayat** | Cari transaksi berdasarkan tanggal, lihat rincian harga saat transaksi, dan cetak ulang struk. |
+| **Laporan** | Lihat penjualan setelah diskon, jumlah transaksi, total diskon, rincian per metode pembayaran, dan jumlah produk terjual. |
+| **Kelola Menu** | Tambah atau edit produk, atur kategori dan harga, pilih foto yang tersedia, dan tandai menu yang habis. |
+
+> **QRIS dan kartu memerlukan konfirmasi manual.** Proses pembayaran melalui QRIS kafe atau mesin EDC. Pastikan pembayaran berhasil sebelum mencatatnya di Kopiku.
+
+## Contoh transaksi
+
+Untuk mencoba kasir tanpa memengaruhi laporan kafe, jalankan server dengan database latihan terpisah lalu buka [http://127.0.0.1:8766](http://127.0.0.1:8766).
+
+```sh
+python app.py --port 8766 --db data/latihan.sqlite3
+```
+
+1. Di **Kasir**, pilih 2 Es Kopi Susu, 1 Matcha Latte, 1 Butter Croissant, dan 1 Chicken Sandwich. Dengan harga bawaan, subtotalnya **Rp124.000**.
+2. Klik **Pelanggan Umum** untuk mengisi meja 07. Pilih **Tambah Diskon** dan terapkan 10%. Totalnya menjadi **Rp111.600**.
+3. Pilih **Bayar Pesanan → Tunai**, masukkan Rp120.000, lalu klik **Selesaikan**. Kembaliannya **Rp8.400**.
+4. Pilih **Cetak Struk** atau buka **Riwayat** untuk melihat transaksi yang tersimpan.
+
+| Pesanan | Struk tunai | Laporan harian |
+| :---: | :---: | :---: |
+| ![Rincian lima item dan diskon meja 07](docs/screenshots/pesanan.png) | ![Struk pembayaran tunai dengan kembalian Rp8.400](docs/screenshots/struk.png) | ![Laporan tiga transaksi simulasi dengan total penjualan Rp241.600](docs/screenshots/laporan.png) |
+
+*Semua gambar memakai data contoh. Laporan mencakup transaksi tunai di atas serta dua simulasi pembayaran lain melalui QRIS dan kartu.*
+
+## Data dan akses
+
+- Keranjang tersimpan sementara di tab browser. Menu dan transaksi selesai tersimpan di SQLite. Perubahan harga menu tidak mengubah struk lama.
+- Harga menggunakan rupiah bulat dan sudah dianggap final. Potongan diskon dibulatkan ke bawah. Aplikasi tidak menambahkan pajak atau biaya layanan.
+- Server hanya menerima koneksi dari komputer yang menjalankannya (`127.0.0.1`). Aplikasi belum memiliki login atau pembatasan peran. Gunakan di komputer yang aksesnya terkontrol.
+- Untuk membuat cadangan, hentikan server dan salin file database ke lokasi aman. Folder `data/` diabaikan oleh Git. Jangan unggah database, struk pelanggan, atau data kartu ke repositori.
+
+## Pengujian
+
+Jalankan tes dari folder proyek. Tes menggunakan database sementara sehingga riwayat penjualan lokal tetap terpisah.
+
+```sh
+python -m unittest -v
+```
+
+Tes mencakup perhitungan tunai, validasi input, konfirmasi pembayaran, permintaan pembayaran berulang, perubahan harga, dan menu habis.
 
 ## Desain dan aset
 
-Referensi UI [Cashiez di Dribbble](https://dribbble.com/shots/17339977-Cashiez-POS-System-of-Coffee-Shop). Ikon SVG dibuat di proyek ini. Foto contoh [static/menu.png](static/menu.png) dibuat dengan imagegen bawaan. Gambar grid 4 × 4 ditampilkan per produk lewat CSS.
-
-<details>
-<summary>Prompt akhir gambar menu</summary>
-
-Use case: product-mockup
-Asset: a single photographic sprite atlas of 16 separate cafe products, landscape 3:2 canvas. A strict uniform 4 by 4 grid, FOUR equal-width columns and FOUR equal-height rows. Edge-to-edge absolutely seamless, with one shared uniform very light gray background (#f1f1f1) throughout. NO lines, NO borders, NO typography. Every cell is a 3:2 landscape product shot, will be cut apart. Each object's center at exactly center of its cell (12.5%,37.5%,62.5%,87.5%). IMPORTANT fully isolated objects with empty space around each, never touching, no crops. Soft short natural contact shadows below each item.
-Art direction: premium commercial cafe photography, photo-realistic lifelike glossy crisp, juicy appetizing bright color on seamless cool light gray studio floor. Bright softbox from upper left, slightly directional delicate soft shadows. Camera from slightly above for drinks and 40 degree angle for foods. Drinks fill 78 to 82% of individual cell HEIGHT. Upright, whole drink visible. Foods fill 65-70% of cell WIDTH. Minimal styling. No texture in background. No text or logos or graphics anywhere. No props. No coffee beans. No straws. No lids. No other objects.
-Order precisely left to right:
-Row 1: (1) Iced brown sugar latte, handsome clear tumbler with caramel brown espresso swirling into creamy beige milk under glistening ice. (2) Hot cappuccino with gorgeous white rosetta latte art in a white ceramic cup with handle and saucer viewed from above at a 45 degree angle. (3) vivid green layered iced matcha latte with white milk and green tea in a tall clear glass with ice cubes. (4) ONE beautiful golden flaky French butter croissant, no plate.
-Row 2: (1) iced Americano black coffee in a transparent glass with translucent dark amber base and crystal ice cubes. (2) toast sandwich cut into two stacked triangles with green lettuce tomato and grilled chicken, no plate. (3) Fresh iced lemon tea amber with real lemon slice and mint leaves in a tall clear glass. (4) A triangular slice of creamy golden burnt basque cheesecake, no plate.
-Row 3: (1) hot latte with heart latte art in a muted blue ceramic cup with saucer. (2) a small bowl full of crispy golden french fries with a tiny red ketchup dipping cup. (3) iced dark chocolate milk with chocolate drizzle in clear glass. (4) Indonesian fried rice dome topped with fried egg, cucumber and crackers on white ceramic plate.
-Row 4: (1) strong espresso in a tiny white cup on saucer with golden crema. (2) stack of three thick chocolate chip cookies. (3) pink strawberry milk with chunky strawberry puree bottom and ice in tall glass. (4) spaghetti aglio olio with chili, garlic and parsley on white plate.
-Strictly aligned grid of sixteen separate subjects, NO DIVIDERS OR LINES, shared solid light gray backdrop.
-
-</details>
+Tampilan terinspirasi dari [Cashiez di Dribbble](https://dribbble.com/shots/17339977-Cashiez-POS-System-of-Coffee-Shop). Ikon menggunakan SVG. [Foto menu contoh](static/menu.png) dibuat dengan ImageGen dan disusun dalam grid 4 × 4. Lihat [prompt pembuatan foto](docs/foto-menu.md).
