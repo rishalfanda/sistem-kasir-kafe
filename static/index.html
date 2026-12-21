@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kopiku — Kasir Kafe</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23f57537'/%3E%3Cpath d='M7 14h22v7a11 11 0 0 1-22 0Z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <main id="pos">
+    <section class="catalog">
+      <div class="toolbar">
+        <h1 class="brand">
+          <svg viewBox="0 0 44 44" fill="none" aria-hidden="true">
+            <path d="M3 16.5Q3 15 5 15h28v6c0 11-6.5 16-15 16S3 30.5 3 21Z" fill="currentColor"/>
+            <path d="M32 17h3a6 6 0 0 1 0 12h-5" stroke="currentColor" stroke-width="4"/>
+            <path d="M12 11c-2-4 3-5 2-8m7 8c-2-4 3-5 2-8M5 41h27" stroke="currentColor" stroke-width="3.3" stroke-linecap="round"/>
+          </svg>Kopiku
+        </h1>
+        <form class="search" id="search">
+          <span data-icon="search"></span>
+          <input id="query" type="search" placeholder="Cari menu..." aria-label="Cari menu" autocomplete="off">
+          <button class="primary">Cari</button>
+        </form>
+        <button id="sort" class="icon-button" title="Urutkan menu" aria-label="Urutkan menu" data-icon="sliders"></button>
+      </div>
+      <div id="categories" aria-label="Kategori menu"></div>
+      <div id="products" class="products"></div>
+    </section>
+    <aside id="order" aria-label="Pesanan">
+      <div class="heading">
+        <button class="icon-button" id="closeOrder" aria-label="Kembali ke menu" data-icon="back"></button>
+        <h2>Pesanan</h2>
+        <button id="clear" class="icon-button" data-icon="trash" title="Kosongkan pesanan" aria-label="Kosongkan pesanan"></button>
+      </div>
+      <button id="customer">
+        <span class="avatar" data-icon="user"></span>
+        <span id="customerText"></span>
+        <span class="edit" data-icon="edit"></span>
+      </button>
+      <div id="lines"></div>
+      <section class="bill">
+        <div class="row"><span id="count">Subtotal</span><strong id="subtotal"></strong></div>
+        <div class="row" id="discountRow" hidden><span id="discountLabel"></span><strong id="discountValue"></strong></div>
+        <div class="row total"><strong>Total</strong><strong id="total"></strong></div>
+        <button id="discount" class="dashed"><span data-icon="percent"></span><span id="discountText">Tambah Diskon</span></button>
+        <button id="pay" class="primary wide"><span data-icon="wallet"></span>Bayar Pesanan</button>
+      </section>
+    </aside>
+    <button id="mobileCart" class="primary"></button>
+  </main>
+  <main id="workspace" hidden></main>
+  <nav aria-label="Navigasi utama">
+    <button data-view="pos" aria-current="page"><span data-icon="grid"></span>Kasir</button>
+    <button data-view="report"><span data-icon="pie"></span>Laporan</button>
+    <button data-view="history"><span data-icon="receipt"></span>Riwayat</button>
+    <button data-view="manage"><span data-icon="book"></span>Kelola Menu</button>
+  </nav>
+  <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <template id="empty">
+    <div class="empty">
+      <svg width="160" height="120" fill="none" viewBox="0 0 160 120" aria-hidden="true">
+        <ellipse cx="81" cy="108" rx="54" ry="5" fill="#e8edf3"/>
+        <path d="M23 87C13 65 37 57 43 42c7-20 43-28 56-11 11 12 30 7 37 31 9 31-21 40-52 41-27 1-51 3-61-16" fill="#f1f5fb"/>
+        <g stroke="#7797bf" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3">
+          <path d="M70 24c-7-7 5-8 0-15m11 11c-6-6 6-8 1-15m10 19c-6-6 6-8 2-13"/>
+          <path d="m55 42 6 58q0 6 6 6h26q6 0 6-6l6-58" fill="#fff"/>
+          <path d="M55 36l2-6q0-2 4-2h38q4 0 4 2l2 6" fill="#c3d6ed"/>
+          <rect x="50" y="35" width="60" height="9" rx="3" fill="#d9e6f5"/>
+          <path d="M55 54h50l-3 34H58Z" stroke="#f08a50" fill="#ffc49c"/>
+          <g transform="rotate(35 80 71)" stroke="#e68148" fill="#fff6eb"><ellipse cx="80" cy="71" rx="7.5" ry="11"/><path d="M80 60c-6 10 5 11 0 22"/></g>
+          <path d="M29 42h10m-5-5v10m89 18h8m-4-4v8" stroke="#f79a61"/>
+          <path d="M119 27v9m-4-4h8M26 76h6m-3-3v6"/>
+          <ellipse cx="117" cy="101" rx="10" ry="6" transform="rotate(-26 117 101)" fill="#cedef2"/>
+          <path d="M108 105c9 1 9-9 18-8"/>
+          <path d="M34 107h-7m105 0h4"/>
+        </g>
+      </svg>
+      <h3>Belum ada pesanan</h3><p>Pilih menu untuk mulai memesan</p>
+    </div>
+  </template>
+</body>
+</html>

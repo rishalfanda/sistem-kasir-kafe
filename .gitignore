@@ -1,0 +1,51 @@
+# Database lokal dan berkas SQLite sementara
+data/
+*.sqlite*
+*.db
+*.db-*
+*.db3*
+*.sql
+*.sql.gz
+*.dump
+*.bak
+
+# Ekspor kasir dan cadangan
+backups/
+exports/
+receipts/
+struk/
+transaksi/
+*.csv
+*.xlsx
+*.xls
+*.pdf
+*.zip
+
+# Konfigurasi pribadi, kredensial, dan kunci
+.env
+.env.*
+*.env
+.secrets/
+secrets/
+credentials*.json
+service-account*.json
+secrets*.json
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+.netrc
+.git-credentials
+.npmrc
+
+# Python dan file lokal editor
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.vscode/
+.idea/
+*.log
