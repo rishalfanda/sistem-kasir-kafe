@@ -221,3 +221,26 @@ input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:#4679bc}
  dialog::backdrop{background:none}
  .receipt p,.receipt small{color:black;font-size:11px}
 }
+
+#access{height:100dvh;display:grid;place-items:center;overflow:auto;padding:24px 16px}
+.signin{background:white;border-radius:16px;width:min(420px,100%);padding:32px;box-shadow:0 8px 32px #2537570b}
+.signin .brand{font-size:28px;margin-bottom:28px}
+.signin h2{margin-bottom:7px}
+.signin p,.note{font-size:14px}
+.signin .field{margin:18px 0 0}
+.signin input:not([type=checkbox]){padding:12px 14px;font-size:16px}
+.signin .check{font-size:14px;color:#575e69}
+.signin .error{color:#bd3d1e;margin:0 0 14px}
+.signin #retry{margin-top:20px}
+.identity{padding:16px;background:#f4f6fa;display:flex;align-items:center;gap:12px;border-radius:10px;overflow-wrap:anywhere}
+.identity svg{color:#6487b7;width:26px;height:26px}
+.note{padding:14px 0 0}
+.panel>.note{padding:0 0 16px}
+.staff-row .secondary{min-height:40px;padding:0 13px}
+@media(max-width:760px){
+  .signin{padding:24px}
+  nav button{gap:5px;font-size:11px}
+  .staff-row{flex-wrap:wrap}
+  .staff-row .grow{flex-basis:100%}
+  .staff-row button{flex:1}
+}

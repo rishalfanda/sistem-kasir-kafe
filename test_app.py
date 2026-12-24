@@ -15,13 +15,16 @@ class TestKasir(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "test.db"
         app.initialize(self.path)
+        with closing(app.connect(self.path)) as db, db:
+            db.execute("INSERT INTO users(username,password_hash,role) VALUES('uji','disabled','cashier')")
+        self.user = dict(id=1, username="uji", role="cashier", session_id=1)
         self.data = dict(requestId=str(uuid4()), method="Tunai", service="Makan di sini",
                          items=[dict(id=1, qty=2, name="Es Kopi Susu", price=22000)],
                          percent=10, total=39600, paid=50000)
 
     def pay(self, **changes):
         with closing(app.connect(self.path)) as db, db:
-            return app.checkout(db, self.data | changes)
+            return app.checkout(db, self.data | changes, self.user)
 
     def test_cash(self):
         sale = self.pay()

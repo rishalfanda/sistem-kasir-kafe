@@ -2,7 +2,7 @@
 
 Kopiku adalah aplikasi kasir berbasis web untuk satu komputer. Kasir bisa mencatat pesanan, menghitung kembalian, mencetak struk, dan melihat penjualan harian. Aplikasi berjalan lokal dengan Python dan SQLite, tanpa paket tambahan atau koneksi internet setelah proyek disalin.
 
-[Menjalankan proyek](#menjalankan-proyek) · [Fitur](#fitur) · [Contoh transaksi](#contoh-transaksi) · [Pengujian](#pengujian)
+[Menjalankan proyek](#menjalankan-proyek) · [Akun dan hak akses](#akun-dan-hak-akses) · [Fitur](#fitur) · [Contoh transaksi](#contoh-transaksi) · [Pengujian](#pengujian)
 
 ![Kasir Kopiku dengan katalog menu dan pesanan lima item untuk meja 07 setelah diskon 10%](docs/screenshots/kasir.png)
 
@@ -25,9 +25,26 @@ Siapkan **Python 3.11 atau lebih baru** dan browser modern. Gunakan Git untuk me
 
    Jika perintah `python` tidak tersedia, coba `py -3 app.py` di Windows atau `python3 app.py` di macOS dan Linux.
 
-3. Buka [http://127.0.0.1:8765](http://127.0.0.1:8765) di komputer yang sama. Saat pertama dijalankan, Kopiku membuat database `data/kopiku.sqlite3` dengan 16 menu contoh. Biarkan terminal terbuka selama aplikasi digunakan.
+3. Buka [http://127.0.0.1:8765](http://127.0.0.1:8765) di komputer yang sama. Database baru berisi 16 menu contoh. Biarkan terminal terbuka selama aplikasi digunakan.
 
-4. Tekan **Ctrl+C** di terminal untuk menghentikan server.
+4. Saat pertama kali masuk, salin **kode awal pemilik** dari terminal ke formulir di browser. Gunakan nama pengguna 3–32 karakter dan kata sandi minimal 12 karakter. Simpan kata sandi pemilik di tempat aman. Tidak ada kata sandi bawaan atau fitur lupa kata sandi pemilik.
+5. Tekan **Ctrl+C** di terminal untuk menghentikan server. Jika akun pemilik belum dibuat, menjalankan ulang server menghasilkan kode awal baru. Setelah akun dibuat, kode awal tidak dapat digunakan lagi.
+
+## Akun dan hak akses
+
+| Fitur | Pemilik | Kasir |
+| --- | --- | --- |
+| Pesanan, pembayaran dan cetak struk | Ya | Ya |
+| Diskon per pesanan | 0–100% | 0–10% |
+| Riwayat dan cetak ulang | Semua transaksi | Transaksi sendiri selama sesi login aktif |
+| Laporan penjualan dan pengaturan menu | Ya | Tidak |
+| Buat, reset sandi, nonaktifkan atau aktifkan akun kasir | Ya | Tidak |
+| Ubah kata sandi sendiri | Ya | Ya |
+
+- Buat akun per karyawan dari **Pemilik → Kelola akun kasir → Tambah Kasir**. Minta kasir mengganti kata sandinya lewat **Akun saya → Ubah kata sandi**.
+- Keluar saat berganti petugas. Satu sesi login menandai satu periode kerja kasir. Semua tab dalam profil browser yang sama berbagi sesi. Gunakan profil terpisah untuk menguji dua akun secara bersamaan.
+- Sesi berakhir setelah 30 menit tanpa aktivitas API atau maksimal 12 jam. Penggantian kata sandi dan penonaktifan akun mencabut semua sesi akun tersebut. Keranjang yang belum dibayar tidak ikut ke sesi baru.
+- Setelah lima percobaan gagal untuk satu nama pengguna dalam lima menit, tunggu hingga jeda berakhir sebelum mencoba lagi.
 
 ## Fitur
 
@@ -44,7 +61,7 @@ Siapkan **Python 3.11 atau lebih baru** dan browser modern. Gunakan Git untuk me
 
 ## Contoh transaksi
 
-Untuk mencoba kasir tanpa memengaruhi laporan kafe, jalankan server dengan database latihan terpisah lalu buka [http://127.0.0.1:8766](http://127.0.0.1:8766).
+Untuk mencoba kasir tanpa memengaruhi laporan kafe, jalankan server dengan database latihan terpisah lalu buka [http://127.0.0.1:8766](http://127.0.0.1:8766). Database latihan memiliki akun pemilik dan kode awal sendiri.
 
 ```sh
 python app.py --port 8766 --db data/latihan.sqlite3
@@ -65,7 +82,8 @@ python app.py --port 8766 --db data/latihan.sqlite3
 
 - Keranjang tersimpan sementara di tab browser. Menu dan transaksi selesai tersimpan di SQLite. Perubahan harga menu tidak mengubah struk lama.
 - Harga menggunakan rupiah bulat dan sudah dianggap final. Potongan diskon dibulatkan ke bawah. Aplikasi tidak menambahkan pajak atau biaya layanan.
-- Server hanya menerima koneksi dari komputer yang menjalankannya (`127.0.0.1`). Aplikasi belum memiliki login atau pembatasan peran. Gunakan di komputer yang aksesnya terkontrol.
+- Server hanya menerima koneksi lokal (`127.0.0.1`). Batasi akses komputer ke terminal, folder proyek, dan database. Jangan publikasikan server lokal ke internet.
+- Database utama berada di `data/kopiku.sqlite3`. Saat memperbarui database lama, Kopiku membuat cadangan `*.pre-auth-*.bak` sebelum menambahkan tabel akun, sesi, dan identitas petugas. Hanya pemilik yang bisa melihat transaksi lama tanpa identitas petugas.
 - Untuk membuat cadangan, hentikan server dan salin file database ke lokasi aman. Folder `data/` diabaikan oleh Git. Jangan unggah database, struk pelanggan, atau data kartu ke repositori.
 
 ## Pengujian
@@ -76,7 +94,7 @@ Jalankan tes dari folder proyek. Tes menggunakan database sementara sehingga riw
 python -m unittest -v
 ```
 
-Tes mencakup perhitungan tunai, validasi input, konfirmasi pembayaran, permintaan pembayaran berulang, perubahan harga, dan menu habis.
+Tes mencakup pembayaran, perubahan menu, migrasi riwayat lama, pembuatan pemilik, pembatasan peran, batas diskon, pemisahan sesi dan pencabutan akses.
 
 ## Desain dan aset
 

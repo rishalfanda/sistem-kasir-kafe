@@ -7,9 +7,35 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23f57537'/%3E%3Cpath d='M7 14h22v7a11 11 0 0 1-22 0Z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
+  <script defer src="/account.js"></script>
 </head>
 <body>
-  <main id="pos">
+  <section id="access" aria-label="Akses Kopiku">
+    <div class="signin">
+      <div id="brandSlot"></div>
+      <h2 id="authTitle">Memeriksa sesi…</h2>
+      <p id="authHint"></p>
+      <form id="signinForm" method="post" hidden>
+        <label class="field" id="setupField" hidden>Kode awal
+          <input name="code" maxlength="12" autocomplete="one-time-code" placeholder="Kode dari terminal">
+        </label>
+        <label class="field">Nama pengguna
+          <input name="username" autocomplete="username" maxlength="32" minlength="3" required autocapitalize="none" spellcheck="false">
+        </label>
+        <label class="field">Kata sandi
+          <input name="password" type="password" autocomplete="current-password" maxlength="128" required>
+        </label>
+        <label class="field" id="confirmField" hidden>Ulangi kata sandi
+          <input name="repeat" type="password" autocomplete="new-password" maxlength="128">
+        </label>
+        <label class="check"><input id="reveal" type="checkbox">Tampilkan kata sandi</label>
+        <p class="error" id="loginError" role="alert" hidden></p>
+        <button class="primary wide" id="signIn">Masuk</button>
+      </form>
+      <button id="retry" class="primary wide" hidden>Coba lagi</button>
+    </div>
+  </section>
+  <main id="pos" hidden>
     <section class="catalog">
       <div class="toolbar">
         <h1 class="brand">
@@ -52,11 +78,12 @@
     <button id="mobileCart" class="primary"></button>
   </main>
   <main id="workspace" hidden></main>
-  <nav aria-label="Navigasi utama">
+  <nav aria-label="Navigasi utama" hidden>
     <button data-view="pos" aria-current="page"><span data-icon="grid"></span>Kasir</button>
     <button data-view="report"><span data-icon="pie"></span>Laporan</button>
     <button data-view="history"><span data-icon="receipt"></span>Riwayat</button>
     <button data-view="manage"><span data-icon="book"></span>Kelola Menu</button>
+    <button id="account"><span data-icon="user"></span><span id="accountLabel">Akun</span></button>
   </nav>
   <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
   <div id="toast" role="status" hidden></div>

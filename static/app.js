@@ -30,8 +30,7 @@ const photo = i => i == null ? `<span class="photo blank">${icon('cup')}</span>`
  `<span class="photo" style="--x:${i%4*100/3}%;--y:${Math.floor(i/4)*100/3}%"></span>`;
 let menu=[], category='Semua', sortBy='default', currentView='pos', salesDay=today();
 const newOrder = () => ({items:[], customer:'', table:'', service:'Makan di sini', percent:0, requestId:crypto.randomUUID()});
-let cart = newOrder();
-try { cart = JSON.parse(sessionStorage.getItem('order')) || cart; } catch {}
+let cart = newOrder(), session=null;
 const dialog = $('#dialog');
 let toastTimer;
 function toast(text){
@@ -41,8 +40,10 @@ function toast(text){
  toastTimer=setTimeout(()=>$('#toast').hidden=true,3500);
 }
 async function api(path,data){
- const res=await fetch('/api/'+path,data ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)} : {});
+ const headers=session?{'X-Kopiku-CSRF':session.csrf}:{};
+ const res=await fetch('/api/'+path,data ? {method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(data)} : {headers});
  const result=await res.json();
+ if(res.status===401 && session && path!=='password') lockScreen();
  if(!res.ok) throw new Error(result.error || 'Gagal menyimpan data.');
  return result;
 }
@@ -138,7 +139,7 @@ function totals(){
  return {subtotal,count,discount,total:subtotal-discount};
 }
 function drawOrder(){
- try {sessionStorage.setItem('order',JSON.stringify(cart))} catch {}
+ try {sessionStorage.setItem('order',JSON.stringify({session:session.user.session_id,cart}))} catch {}
  const {subtotal,count,discount,total}=totals();
  markItems();
  $('#customerText').innerHTML=esc(cart.customer||'Pelanggan Umum')+`<small>${cart.service}${cart.table?' · Meja '+esc(cart.table):''}</small>`;
@@ -181,8 +182,9 @@ $('#customer').onclick=()=>{
  service.onchange();
 };
 $('#discount').onclick=()=>{
- modal('Diskon pesanan',field('Persentase diskon (%)','percent',cart.percent,'type="number" min="0" max="100" required autofocus')+
- '<div class="choices">'+[0,5,10,15,20].map(n=>`<button type="button" data-percent="${n}">${n?n+'%':'Hapus'}</button>`).join('')+'</div>',
+ const limit=session.discountLimit;
+ modal('Diskon pesanan',field('Diskon (%) · Maksimal '+limit+'%','percent',cart.percent,`type="number" min="0" max="${limit}" required autofocus`)+
+ '<div class="choices">'+[0,5,10,15,20].filter(n=>n<=limit).map(n=>`<button type="button" data-percent="${n}">${n?n+'%':'Hapus'}</button>`).join('')+'</div>',
  'Terapkan',data=>{cart.percent=+data.percent;drawOrder()});
  $('.choices').onclick=e=>{if(e.target.dataset.percent) $('[name=percent]').value=e.target.dataset.percent};
 };
@@ -232,7 +234,8 @@ function showReceipt(r,success=false){
  modal(success?'Pembayaran berhasil':'Detail transaksi',`
   <section class="receipt">
     <h3>Kopiku</h3><p>${saleNo(r)} · ${new Date(r.created).toLocaleString('id-ID')}</p>
-    <p>${esc(r.customer||'Pelanggan Umum')} · ${r.service}${r.table?' · Meja '+esc(r.table):''}</p><hr>
+    <p>${esc(r.customer||'Pelanggan Umum')} · ${r.service}${r.table?' · Meja '+esc(r.table):''}</p>
+    <p>${r.cashier?'Petugas · '+esc(r.cashier):'Transaksi sebelum sistem akun'}</p><hr>
     ${r.items.map(i=>row(esc(i.name)+`<small>${i.qty} × ${money(i.price)}</small>`,money(i.qty*i.price))).join('')}
     <hr>${row('Subtotal',money(r.subtotal))}
     ${r.discount?row('Diskon ('+r.percent+'%)','−'+money(r.discount)):''}
@@ -247,6 +250,7 @@ function showReceipt(r,success=false){
 const titles={report:'Laporan penjualan',history:'Riwayat transaksi',manage:'Kelola menu'};
 const ws=$('#workspace');
 function showPage(view){
+ if(!session || (session.user.role!=='owner' && !['pos','history'].includes(view))) return;
  clearTimeout(toastTimer);
  $('#toast').hidden=true;
  currentView=view;
@@ -262,7 +266,8 @@ function showPage(view){
    ws.replaceChildren();
    return;
  }
- ws.innerHTML=`<div class="section-head"><h2>${titles[view]}</h2>${view==='manage'?
+ if(view==='users') return showUsers();
+ ws.innerHTML=`<div class="section-head"><h2>${session.user.role==='cashier'?'Riwayat sesi ini':titles[view]}</h2>${view==='manage'?
    `<button class="primary" id="new">${icon('plus')}Tambah Menu</button>`:
    `<input type="date" aria-label="Tanggal" id="day" value="${salesDay}">`}</div><div id="content"></div>`;
  if(view==='manage') {
@@ -281,13 +286,13 @@ async function loadSales(){
  const content=$('#content'), day=salesDay;
  content.innerHTML='<p>Memuat transaksi…</p>';
  try {
-   const sales=await api('sales?date='+encodeURIComponent(day));
+   const sales=await api((currentView==='report'?'report':'sales')+'?date='+encodeURIComponent(day));
    if(!content.isConnected || day!==salesDay) return;
    if(!sales.length){content.innerHTML='<div class="panel blank-state">Belum ada transaksi pada tanggal ini.</div>';return}
    if(currentView==='history'){
      content.innerHTML='<section class="panel">'+sales.map((r,i)=>`<button class="list-row" data-sale="${i}">
        <span>${saleNo(r)}<small>${r.created.slice(11,16)}</small></span>
-       <span class="grow">${esc(r.customer||'Pelanggan Umum')}<small>${r.service} · ${r.method}</small></span>
+       <span class="grow">${esc(r.customer||'Pelanggan Umum')}<small>${r.service} · ${r.method} · ${esc(r.cashier||'Data lama')}</small></span>
        <b>${money(r.total)}</b>${icon('receipt')}</button>`).join('')+'</section>';
      content.onclick=e=>{const btn=e.target.closest('[data-sale]');if(btn) showReceipt(sales[+btn.dataset.sale])};
    }else{
@@ -341,9 +346,3 @@ async function refreshMenu(){
  drawCatalog();
  drawOrder();
 }
-refreshMenu().catch(err=>{
- $('#products').innerHTML='<p class="blank-state">Menu gagal dimuat. <button>Muat ulang</button></p>';
- $('#products button').onclick=()=>location.reload();
- $('#pay').disabled=true;
- toast(errorText(err));
-});

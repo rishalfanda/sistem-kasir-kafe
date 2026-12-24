@@ -5,12 +5,17 @@ from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import secrets
 import sqlite3
+import time
 from urllib.parse import urlsplit, parse_qs
 from uuid import UUID
 
+import auth
+
 ROOT = Path(__file__).resolve().parent
 FILES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
+         "/account.js": ("account.js", "text/javascript"),
          "/app.js": ("app.js", "text/javascript"), "/menu.png": ("menu.png", "image/png")}
 SEED = [
     ("Es Kopi Susu", "Kopi", 22000), ("Cappuccino", "Kopi", 25000),
@@ -27,13 +32,22 @@ SEED = [
 def connect(path):
     db = sqlite3.connect(path, timeout=5)
     db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
     return db
 
 
 def initialize(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(connect(path)) as db, db:
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(sales)")}
+        if columns and not {"cashier_id", "session_id"} <= columns:
+            backup = path.with_name(f"{path.name}.pre-auth-{secrets.token_hex(6)}.bak")
+            with closing(sqlite3.connect(backup)) as copy:
+                db.backup(copy)
+                if copy.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise RuntimeError("Cadangan tidak valid. Migrasi dibatalkan.")
         db.executescript("""
+            BEGIN IMMEDIATE;
             CREATE TABLE IF NOT EXISTS products (
                 id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
                 category TEXT NOT NULL, price INTEGER NOT NULL CHECK(price>0),
@@ -45,7 +59,7 @@ def initialize(path):
             );
             CREATE INDEX IF NOT EXISTS sales_date ON sales(created);
         """)
-        db.execute("BEGIN IMMEDIATE")
+        auth.migrate(db)
         if not db.execute("SELECT 1 FROM products LIMIT 1").fetchone():
             db.executemany("INSERT INTO products(name,category,price,photo) VALUES(?,?,?,?)",
                            [(*row, i) for i, row in enumerate(SEED)])
@@ -90,14 +104,16 @@ def read_receipt(row):
     return dict(json.loads(row["receipt"]), id=row["id"], created=row["created"])
 
 
-def checkout(db, data):
+def checkout(db, data, user):
     key = label(data.get("requestId"), 36)
     require(str(UUID(key)) == key)
     request = json.dumps(data, sort_keys=True)
-    db.execute("BEGIN IMMEDIATE")
+    if not db.in_transaction:
+        db.execute("BEGIN IMMEDIATE")
     existing = db.execute("SELECT * FROM sales WHERE request_id=?", (key,)).fetchone()
     if existing:
-        require(existing["request"] == request, "Transaksi sudah tersimpan. Cek riwayat.")
+        require(existing["cashier_id"] == user["id"] and existing["session_id"] == user["session_id"]
+                and existing["request"] == request, "Transaksi sudah tersimpan. Cek riwayat.")
         return read_receipt(existing)
 
     items = data.get("items")
@@ -117,6 +133,8 @@ def checkout(db, data):
         lines.append(dict(id=pid, name=product["name"], price=product["price"], qty=qty))
 
     percent = number(data.get("percent"), 0, 100)
+    if percent > auth.DISCOUNT_LIMIT[user["role"]]:
+        raise auth.Denied(403, "Diskon kasir maksimal 10%.")
     discount = subtotal * percent // 100
     total = subtotal - discount
     require(data.get("total") == total, "Total berubah. Periksa pesanan.")
@@ -135,11 +153,22 @@ def checkout(db, data):
     table = label(data.get("table", ""), 12) if service == "Makan di sini" else ""
     receipt = dict(items=lines, subtotal=subtotal, percent=percent, discount=discount, total=total,
                    method=method, paid=paid, change=paid-total, customer=customer,
-                   service=service, table=table)
+                   service=service, table=table, cashier=user["username"])
     created = datetime.now().isoformat(timespec="seconds")
-    cursor = db.execute("INSERT INTO sales(created,request_id,request,receipt) VALUES(?,?,?,?)",
-                        (created, key, request, json.dumps(receipt)))
+    cursor = db.execute("""INSERT INTO sales(created,request_id,request,receipt,cashier_id,session_id)
+                           VALUES(?,?,?,?,?,?)""",
+                        (created, key, request, json.dumps(receipt), user["id"], user["session_id"]))
     return dict(receipt, id=cursor.lastrowid, created=created)
+
+
+def list_sales(db, user, query):
+    day = date.fromisoformat(parse_qs(query).get("date", [date.today().isoformat()])[0])
+    sql = "SELECT id,created,receipt FROM sales WHERE created>=? AND created<?"
+    params = [day.isoformat(), day.isoformat()+"Z"]
+    if user["role"] == "cashier":
+        sql += " AND cashier_id=? AND session_id=?"
+        params.extend([user["id"], user["session_id"]])
+    return [read_receipt(row) for row in db.execute(sql+" ORDER BY id DESC", params)]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -151,8 +180,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "private, max-age=3600" if mime == "image/png" else "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if status == 200 and hasattr(self, "session_cookie"):
+            self.send_header("Set-Cookie", self.session_cookie)
         self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                         "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+                         "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(content)
 
@@ -166,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host")
         port = self.server.server_port
         if host not in (f"localhost:{port}", f"127.0.0.1:{port}") or (
-            post and self.headers.get("Origin", f"http://{host}") != f"http://{host}"
+            post and self.headers.get("Origin") != f"http://{host}"
         ):
             return self.send_content(403, {"error": "Akses ditolak."})
         try:
@@ -181,19 +212,11 @@ class Handler(BaseHTTPRequestHandler):
                     require(0 < size <= 65536)
                     data = json.loads(self.rfile.read(size))
                     require(isinstance(data, dict))
-                if url.path == "/api/menu":
-                    result = save_product(db, data) if post else [
-                        dict(row) for row in db.execute("SELECT * FROM products ORDER BY id")]
-                elif url.path == "/api/sales" and post:
-                    result = checkout(db, data)
-                elif url.path == "/api/sales":
-                    day = date.fromisoformat(parse_qs(url.query).get("date", [date.today().isoformat()])[0])
-                    rows = db.execute("SELECT id,created,receipt FROM sales WHERE created>=? AND created<? "
-                                      "ORDER BY id DESC", (day.isoformat(), day.isoformat()+"Z"))
-                    result = [read_receipt(row) for row in rows]
-                else:
-                    return self.send_content(404, {"error": "Tidak ditemukan."})
+                db.execute("BEGIN" if not post and url.path == "/api/session" else "BEGIN IMMEDIATE")
+                result = self.route(db, url, data if post else None)
             self.send_content(200, result)
+        except auth.Denied as error:
+            self.send_content(error.status, {"error": str(error)})
         except (json.JSONDecodeError, UnicodeError, RecursionError, TypeError):
             self.send_content(400, {"error": "Format data salah."})
         except ValueError as error:
@@ -203,11 +226,53 @@ class Handler(BaseHTTPRequestHandler):
         except sqlite3.Error:
             self.send_content(503, {"error": "Database belum bisa diakses. Coba lagi."})
 
+    def route(self, db, url, data):
+        path = url.path
+        post = data is not None
+        port = self.server.server_port
+        user = auth.session(db, self.headers, port)
+        if path == "/api/session" and not post:
+            return auth.public_session(user) if user else {"user": None, "setup": auth.needs_owner(db)}
+        if post and path in ("/api/setup", "/api/login"):
+            if user:
+                raise auth.Denied(409, "Akun sudah masuk. Muat ulang halaman.")
+            code = self.server.setup_code if path == "/api/setup" else None
+            token = auth.sign_in(db, data, code)
+            self.session_cookie = auth.cookie(port, token)
+            return {"ok": True}
+
+        owner_only = path in ("/api/users", "/api/report") or (path == "/api/menu" and post)
+        auth.authorize(user, self.headers, owner_only)
+        db.execute("UPDATE sessions SET last_seen=? WHERE id=?", (int(time.time()), user["session_id"]))
+        if path == "/api/logout" and post:
+            db.execute("DELETE FROM sessions WHERE id=?", (user["session_id"],))
+            self.session_cookie = auth.cookie(port, "")
+            return {"ok": True}
+        if path == "/api/password" and post:
+            auth.update_own_password(db, user, data)
+            self.session_cookie = auth.cookie(port, "")
+            return {"ok": True}
+        if path == "/api/users":
+            if post:
+                auth.manage_cashier(db, data)
+            return [dict(row) for row in db.execute(
+                "SELECT id,username,active FROM users WHERE role='cashier' ORDER BY username")]
+        if path == "/api/menu":
+            return save_product(db, data) if post else [
+                dict(row) for row in db.execute("SELECT * FROM products ORDER BY id")]
+        if path == "/api/sales" and post:
+            return checkout(db, data, user)
+        if not post and path in ("/api/sales", "/api/report"):
+            return list_sales(db, user, url.query)
+        raise auth.Denied(404, "Tidak ditemukan.")
+
 
 def serve(port, path):
     initialize(path)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     httpd.db_path = path
+    with closing(connect(path)) as db:
+        httpd.setup_code = secrets.token_hex(6) if auth.needs_owner(db) else ""
     return httpd
 
 
@@ -217,6 +282,8 @@ if __name__ == "__main__":
     parser.add_argument("--db", type=Path, default=ROOT / "data" / "kopiku.sqlite3")
     args = parser.parse_args()
     with serve(args.port, args.db) as server:
+        if server.setup_code:
+            print("Kode awal pemilik (rahasia):", server.setup_code, flush=True)
         print(f"Kopiku siap di http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()
